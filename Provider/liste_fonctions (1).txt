@@ -1,0 +1,117 @@
+LISTE DES FONCTIONS DÉTECTÉES - MODULE IA PROVIDER
+===================================================
+
+1. __init__ (BaseProvider)
+   • Description technique : constructeur de la classe abstraite BaseProvider qui initialise les paramètres communs.
+   • Vulgarisation : prépare le modèle IA avec sa clé d'accès et ses réglages de base.
+
+2. generer_reponse (BaseProvider - méthode abstraite)
+   • Description technique : méthode abstraite pour générer du texte à partir d'un prompt simple.
+   • Vulgarisation : transforme une question ou instruction en réponse textuelle générée par l'IA.
+
+3. chatter (BaseProvider - méthode abstraite)
+   • Description technique : méthode abstraite pour gérer une conversation multi-tours avec historique.
+   • Vulgarisation : permet d'avoir une discussion suivie avec l'IA en gardant le contexte des échanges précédents.
+
+4. _preparer_parametres (BaseProvider)
+   • Description technique : fusionne les paramètres par défaut avec ceux fournis par l'utilisateur.
+   • Vulgarisation : combine les réglages standards avec vos préférences personnelles pour configurer l'IA.
+
+5. __init__ (OpenAIProvider)
+   • Description technique : constructeur spécifique pour l'API OpenAI classique, configure le client avec la clé API.
+   • Vulgarisation : établit la connexion avec les serveurs d'OpenAI pour utiliser GPT-4 et modèles antérieurs.
+
+6. generer_reponse (OpenAIProvider)
+   • Description technique : implémentation OpenAI de la génération de texte via l'endpoint chat/completions.
+   • Vulgarisation : envoie votre question à GPT-4 et récupère sa réponse.
+
+7. chatter (OpenAIProvider)
+   • Description technique : implémentation OpenAI pour les conversations avec gestion du format de messages.
+   • Vulgarisation : maintient une conversation avec GPT-4 en préservant l'historique des échanges.
+
+8. __init__ (GPT5Provider)
+   • Description technique : constructeur pour GPT-5 avec gestion des paramètres reasoning_effort et verbosity.
+   • Vulgarisation : configure l'accès à GPT-5 avec ses capacités de raisonnement avancées.
+
+9. _preparer_parametres_gpt5 (GPT5Provider)
+   • Description technique : prépare les paramètres spécifiques à GPT-5 en gérant reasoning_effort et verbosity.
+   • Vulgarisation : adapte vos réglages pour tirer parti du mode raisonnement de GPT-5.
+
+10. generer_reponse (GPT5Provider)
+    • Description technique : génère une réponse avec GPT-5 en utilisant ses paramètres uniques avec fallback automatique.
+    • Vulgarisation : fait appel à GPT-5 pour une réponse avec raisonnement approfondi ou rapide selon vos besoins.
+
+11. chatter (GPT5Provider)
+    • Description technique : gestion des conversations avec GPT-5 et ses modes de raisonnement.
+    • Vulgarisation : dialogue avec GPT-5 en contrôlant la profondeur de réflexion et la longueur des réponses.
+
+12. __init__ (AnthropicProvider)
+    • Description technique : constructeur pour l'API Anthropic, initialise le client Claude.
+    • Vulgarisation : configure l'accès aux modèles Claude d'Anthropic.
+
+13. generer_reponse (AnthropicProvider)
+    • Description technique : implémentation Anthropic utilisant l'API Messages pour générer du texte.
+    • Vulgarisation : fait appel à Claude pour répondre à votre demande.
+
+14. chatter (AnthropicProvider)
+    • Description technique : gestion des conversations multi-tours avec l'API Messages d'Anthropic.
+    • Vulgarisation : permet d'échanger avec Claude en gardant le fil de la discussion.
+
+15. __init__ (GoogleProvider)
+    • Description technique : constructeur pour l'API Google Gemini avec configuration du projet.
+    • Vulgarisation : prépare l'accès aux modèles Gemini de Google.
+
+16. generer_reponse (GoogleProvider)
+    • Description technique : utilise l'API GenerativeAI de Google pour générer du contenu textuel.
+    • Vulgarisation : demande à Gemini de créer une réponse à votre question.
+
+17. chatter (GoogleProvider)
+    • Description technique : convertit le format de messages pour l'API Gemini et gère la conversation.
+    • Vulgarisation : traduit votre conversation pour que Gemini puisse y participer.
+
+18. __init__ (ProviderManager)
+    • Description technique : initialise le gestionnaire central avec le registre des providers disponibles.
+    • Vulgarisation : crée un annuaire de tous les modèles IA que vous pouvez utiliser.
+
+19. register_provider (ProviderManager)
+    • Description technique : enregistre un nouveau provider dans le système avec ses modèles associés.
+    • Vulgarisation : ajoute un nouveau service IA à la liste des options disponibles.
+
+20. get_provider (ProviderManager)
+    • Description technique : instancie et retourne le provider approprié selon le modèle demandé.
+    • Vulgarisation : sélectionne et prépare le bon service IA selon votre choix de modèle.
+
+21. get_available_models (ProviderManager)
+    • Description technique : retourne la liste complète des modèles disponibles dans tous les providers.
+    • Vulgarisation : affiche tous les modèles IA que vous pouvez choisir.
+
+22. get_default_param (ProviderManager)
+    • Description technique : récupère la valeur par défaut d'un paramètre depuis la configuration.
+    • Vulgarisation : trouve le réglage standard pour une option donnée.
+
+23. load_config (module ia_provider)
+    • Description technique : charge la configuration depuis un fichier YAML ou utilise les valeurs par défaut.
+    • Vulgarisation : lit vos préférences de configuration ou utilise les réglages standards.
+
+24. load_api_key (module ia_provider)
+    • Description technique : récupère la clé API depuis l'entrée utilisateur ou les variables d'environnement.
+    • Vulgarisation : trouve votre mot de passe pour accéder au service IA choisi.
+
+HIÉRARCHIE DES APPELS
+=====================
+
+Application Streamlit
+    └── ProviderManager.get_provider()
+        ├── load_api_key()
+        └── OpenAIProvider.__init__() / AnthropicProvider.__init__() / GoogleProvider.__init__()
+            └── BaseProvider.__init__()
+                └── load_config()
+
+Génération de réponse
+    └── Provider.generer_reponse() / Provider.chatter()
+        └── BaseProvider._preparer_parametres()
+            └── Appel API spécifique (OpenAI/Anthropic/Google)
+
+Ajout d'un nouveau provider
+    └── ProviderManager.register_provider()
+        └── Mise à jour du registre interne

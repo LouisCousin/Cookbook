@@ -1,0 +1,372 @@
+# =====================================================
+# config.yaml - Configuration par défaut du module
+# =====================================================
+
+# Paramètres de génération par défaut
+temperature: 0.7        # Créativité (0.0 = déterministe, 2.0 = très créatif)
+max_tokens: 1000       # Longueur maximale de la réponse
+top_p: 0.95           # Nucleus sampling
+top_k: 40             # Top-k sampling (Google Gemini)
+frequency_penalty: 0   # Pénalité de fréquence (OpenAI)
+presence_penalty: 0    # Pénalité de présence (OpenAI)
+seed: null            # Graine pour la reproductibilité
+
+# Paramètres avancés
+stop_sequences: []     # Séquences d'arrêt personnalisées
+response_format: null  # Format de réponse (ex: JSON pour OpenAI)
+
+# Timeouts et retry
+request_timeout: 60    # Timeout en secondes
+max_retries: 3        # Nombre de tentatives en cas d'erreur
+retry_delay: 2        # Délai entre les tentatives (secondes)
+
+# Logging
+log_level: "INFO"     # DEBUG, INFO, WARNING, ERROR
+log_api_calls: false  # Logger les appels API (attention aux clés!)
+
+
+# =====================================================
+# .env.example - Exemple de fichier d'environnement
+# =====================================================
+
+# Copiez ce fichier en .env et ajoutez vos clés API
+
+# OpenAI
+# Obtenez votre clé sur https://platform.openai.com/api-keys
+OPENAI_API_KEY=sk-...
+
+# Anthropic Claude
+# Obtenez votre clé sur https://console.anthropic.com/
+ANTHROPIC_API_KEY=sk-ant-...
+
+# Google Gemini
+# Obtenez votre clé sur https://makersuite.google.com/app/apikey
+GOOGLE_API_KEY=...
+
+# Configuration optionnelle
+# OPENAI_ORG_ID=org-...
+# ANTHROPIC_VERSION=2023-06-01
+# GOOGLE_PROJECT_ID=your-project-id
+
+
+# =====================================================
+# requirements.txt - Dépendances Python
+# =====================================================
+
+# Core dependencies
+python-dotenv==1.0.0
+pyyaml==6.0.1
+
+# AI Provider SDKs
+openai==1.35.0
+anthropic==0.31.0
+google-generativeai==0.5.4
+
+# Streamlit (pour l'interface)
+streamlit==1.35.0
+
+# Testing
+pytest==7.4.3
+pytest-cov==4.1.0
+pytest-mock==3.12.0
+
+# Optional - for development
+black==23.12.0
+flake8==6.1.0
+mypy==1.7.1
+ipython==8.18.1
+
+
+# =====================================================
+# README.md - Documentation d'utilisation
+# =====================================================
+
+# Module IA Provider Unifié 🤖
+
+Interface Python unifiée pour interagir avec différents modèles de langage (OpenAI, Anthropic Claude, Google Gemini).
+
+## 📋 Table des matières
+
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Utilisation de base](#utilisation-de-base)
+- [Interface Streamlit](#interface-streamlit)
+- [Fonctionnalités avancées](#fonctionnalités-avancées)
+- [Tests](#tests)
+- [Ajout de providers](#ajout-de-providers)
+
+## 🚀 Installation
+
+### 1. Cloner ou copier les fichiers
+
+```bash
+# Copier les fichiers suivants dans votre projet:
+- stubs.py          # Module principal
+- config.yaml       # Configuration
+- app.py           # Interface Streamlit (optionnel)
+```
+
+### 2. Installer les dépendances
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Configurer les clés API
+
+Créez un fichier `.env` à partir de `.env.example`:
+
+```bash
+cp .env.example .env
+```
+
+Puis ajoutez vos clés API dans `.env`:
+
+```env
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+GOOGLE_API_KEY=...
+```
+
+## ⚙️ Configuration
+
+### Configuration par défaut
+
+Modifiez `config.yaml` pour ajuster les paramètres par défaut:
+
+```yaml
+temperature: 0.7
+max_tokens: 1000
+top_p: 0.95
+```
+
+### Configuration par code
+
+```python
+from stubs import manager
+
+# Avec clé API explicite
+provider = manager.get_provider("gpt-4", api_key="sk-...")
+
+# Avec clé depuis .env
+provider = manager.get_provider("gpt-4")
+```
+
+## 💻 Utilisation de base
+
+### Génération simple
+
+```python
+from stubs import manager
+
+# Obtenir un provider
+provider = manager.get_provider("gpt-4")
+
+# Générer une réponse
+response = provider.generer_reponse(
+    "Explique Python en 3 lignes",
+    temperature=0.5,
+    max_tokens=150
+)
+print(response)
+```
+
+### Utilisation de GPT-5 avec ses paramètres spécifiques
+
+```python
+# GPT-5 introduit reasoning_effort et verbosity
+provider = manager.get_provider("gpt-5")
+
+# Raisonnement approfondi
+response = provider.generer_reponse(
+    "Résous ce problème complexe...",
+    reasoning_effort="high",  # minimal, low, medium, high
+    verbosity="high",          # low, medium, high
+    max_tokens=1000
+)
+
+# Réponse rapide sans raisonnement
+response_fast = provider.generer_reponse(
+    "Question simple",
+    reasoning_effort="minimal",
+    verbosity="low"
+)
+```
+
+### Conversation
+
+```python
+# Historique de conversation
+messages = [
+    {"role": "user", "content": "Bonjour!"},
+    {"role": "assistant", "content": "Bonjour! Comment puis-je vous aider?"},
+    {"role": "user", "content": "Explique la récursivité"}
+]
+
+# Continuer la conversation
+response = provider.chatter(messages, temperature=0.7)
+print(response)
+```
+
+### Comparaison de modèles
+
+```python
+models = ["gpt-4", "claude-3-opus", "gemini-pro"]
+prompt = "Qu'est-ce que l'IA?"
+
+for model_name in models:
+    try:
+        provider = manager.get_provider(model_name)
+        response = provider.generer_reponse(prompt)
+        print(f"{model_name}: {response[:100]}...")
+    except Exception as e:
+        print(f"{model_name}: Erreur - {e}")
+```
+
+## 🎨 Interface Streamlit
+
+Lancez l'interface graphique:
+
+```bash
+streamlit run app.py
+```
+
+Fonctionnalités:
+- ✅ Sélection de modèle
+- ✅ Mode conversation
+- ✅ Comparaison de modèles
+- ✅ Templates prédéfinis
+- ✅ Gestion des erreurs avec fallback
+
+## 🔧 Fonctionnalités avancées
+
+### Gestion des erreurs avec fallback
+
+```python
+from stubs import manager, APIError
+
+def generer_avec_fallback(prompt, models_order):
+    """Essaie plusieurs modèles en cas d'échec."""
+    for model in models_order:
+        try:
+            provider = manager.get_provider(model)
+            return provider.generer_reponse(prompt)
+        except APIError as e:
+            print(f"{model} échoué: {e}")
+            continue
+    raise Exception("Tous les modèles ont échoué")
+
+# Utilisation
+response = generer_avec_fallback(
+    "Test prompt",
+    ["gpt-4", "claude-3-opus", "gemini-pro"]
+)
+```
+
+### Provider personnalisé
+
+```python
+from stubs import BaseProvider, manager
+
+class CustomProvider(BaseProvider):
+    def generer_reponse(self, prompt, **kwargs):
+        # Votre implémentation
+        return f"Réponse custom pour: {prompt}"
+    
+    def chatter(self, messages, **kwargs):
+        # Votre implémentation
+        return "Réponse chat custom"
+
+# Enregistrer le provider
+manager.register_provider(CustomProvider, ["custom-model-v1"])
+
+# Utiliser
+provider = manager.get_provider("custom-model-v1", "fake-key")
+response = provider.generer_reponse("Test")
+```
+
+## 🧪 Tests
+
+Exécuter les tests unitaires:
+
+```bash
+# Tests simples
+pytest tests_ia_provider.py
+
+# Avec couverture
+pytest tests_ia_provider.py --cov=stubs --cov-report=html
+
+# Tests spécifiques
+pytest tests_ia_provider.py::TestOpenAIProvider -v
+```
+
+## 📦 Structure du module
+
+```
+.
+├── stubs.py              # Module principal
+├── config.yaml          # Configuration par défaut
+├── .env                 # Clés API (non versionné)
+├── app.py              # Interface Streamlit
+├── examples.py         # Exemples d'utilisation
+├── tests_ia_provider.py # Tests unitaires
+└── requirements.txt    # Dépendances
+```
+
+## 🔑 Modèles supportés
+
+### OpenAI (modèles classiques)
+- GPT-4, GPT-4 Turbo, GPT-4o
+- GPT-4.1, GPT-4.1-mini, GPT-4.1-nano
+- GPT-3.5-turbo
+- o1, o1-mini, o3, o3-mini
+
+### OpenAI GPT-5 (nouvelle génération)
+- **GPT-5, GPT-5-mini, GPT-5-nano** : Modèles avec raisonnement intégré
+- **GPT-5-chat-latest** : Version non-raisonnement pour chat rapide
+- ⚠️ **Paramètres spécifiques** : `reasoning_effort` et `verbosity` remplacent l'approche temperature classique
+
+### Anthropic Claude
+- Claude 3 (Opus, Sonnet, Haiku)
+- Claude 3.5 (Sonnet, Haiku)
+- Claude 3.7 Sonnet
+- Claude 4 (Sonnet, Opus)
+- Claude 4.1 Opus
+
+### Google Gemini
+- Gemini Pro, Ultra
+- Gemini 1.5 (Pro, Flash)
+- Gemini 2.0 (Flash, Flash-lite)
+- Gemini 2.5 (Pro, Flash, Flash-lite)
+
+## 🤝 Contribution
+
+Pour ajouter un nouveau provider:
+
+1. Créer une classe héritant de `BaseProvider`
+2. Implémenter `generer_reponse()` et `chatter()`
+3. Enregistrer avec `manager.register_provider()`
+
+## 📄 Licence
+
+MIT
+
+## 🆘 Support
+
+- Documentation API OpenAI: https://platform.openai.com/docs
+- Documentation API Anthropic: https://docs.anthropic.com
+- Documentation API Google: https://ai.google.dev
+
+## 🎯 Roadmap
+
+- [ ] Support des fonctions (function calling)
+- [ ] Streaming des réponses
+- [ ] Cache des réponses
+- [ ] Support des embeddings
+- [ ] Métriques et monitoring
+- [ ] Support de modèles locaux (Ollama)
+- [ ] Interface REST API
+
+---
+
+Développé avec ❤️ pour simplifier l'utilisation des LLMs

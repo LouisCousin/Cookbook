@@ -1,0 +1,943 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<documentation_cookbook>
+  
+  <fiche>
+    <titre>BaseProvider.__init__</titre>
+    <explication_non_prog>
+      Prépare un modèle d'intelligence artificielle avec ses identifiants et réglages de base pour pouvoir l'utiliser dans votre application.
+    </explication_non_prog>
+    <description>
+      Initialise la classe de base pour tous les providers IA. Stocke le nom du modèle, la clé API et charge les paramètres par défaut depuis la configuration.
+    </description>
+    <signature>__init__(self, model_name: str, api_key: str) → None</signature>
+    <pseudocode>
+      FUNCTION __init__(model_name, api_key):
+        self.model_name ← model_name
+        self.api_key ← api_key
+        self.default_params ← load_config()
+    </pseudocode>
+    <bonnes_pratiques>
+      - Valider que la clé API n'est pas vide
+      - Charger la configuration une seule fois à l'initialisation
+      - Utiliser des classes abstraites pour forcer l'implémentation
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      # Ne pas instancier directement, utiliser une classe dérivée
+      provider = OpenAIProvider("gpt-4", "sk-...")
+      ```
+    </integration>
+    <etapes>
+      1. Stocker le nom du modèle
+      2. Stocker la clé API
+      3. Charger les paramètres par défaut
+      4. Initialiser l'état du provider
+    </etapes>
+    <stub>
+      ```python
+      from abc import ABC, abstractmethod
+      
+      class BaseProvider(ABC):
+          def __init__(self, model_name: str, api_key: str):
+              self.model_name = model_name
+              self.api_key = api_key
+              self.default_params = load_config()
+      ```
+    </stub>
+    <tests>
+      ```python
+      import pytest
+      from unittest.mock import patch, MagicMock
+      
+      def test_base_provider_init():
+          with patch('ia_provider.load_config') as mock_config:
+              mock_config.return_value = {'temperature': 0.7}
+              
+              class TestProvider(BaseProvider):
+                  def generer_reponse(self, prompt, **kwargs):
+                      pass
+                  def chatter(self, messages, **kwargs):
+                      pass
+              
+              provider = TestProvider("test-model", "test-key")
+              assert provider.model_name == "test-model"
+              assert provider.api_key == "test-key"
+              assert provider.default_params == {'temperature': 0.7}
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>GPT5Provider._preparer_parametres_gpt5</titre>
+    <explication_non_prog>
+      Adapte automatiquement vos réglages pour exploiter au mieux les capacités de raisonnement avancées de GPT-5.
+    </explication_non_prog>
+    <description>
+      Prépare les paramètres spécifiques à GPT-5 en gérant reasoning_effort et verbosity. Supprime température et top_p en mode raisonnement car ils sont remplacés par reasoning_effort.
+    </description>
+    <signature>_preparer_parametres_gpt5(self, **kwargs) → Dict[str, Any]</signature>
+    <pseudocode>
+      FUNCTION _preparer_parametres_gpt5(kwargs):
+        params ← _preparer_parametres(kwargs)
+        
+        # Ajouter paramètres GPT-5
+        params['reasoning_effort'] ← kwargs.get('reasoning_effort', 'medium')
+        params['verbosity'] ← kwargs.get('verbosity', 'medium')
+        
+        # Si raisonnement actif (pas minimal)
+        IF params['reasoning_effort'] != 'minimal':
+          REMOVE params['temperature']
+          REMOVE params['top_p']
+        
+        RETURN params
+    </pseudocode>
+    <bonnes_pratiques>
+      - Toujours définir reasoning_effort et verbosity
+      - Ne pas mélanger temperature avec reasoning_effort sauf en mode minimal
+      - Documenter les valeurs possibles (minimal/low/medium/high)
+      - Prévoir un fallback si les paramètres ne sont pas supportés
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      provider = GPT5Provider("gpt-5", api_key)
+      # Les paramètres sont préparés automatiquement
+      response = provider.generer_reponse(
+          "Question complexe",
+          reasoning_effort="high",
+          verbosity="low"
+      )
+      ```
+    </integration>
+    <etapes>
+      1. Récupérer les paramètres de base
+      2. Ajouter reasoning_effort (défaut: medium)
+      3. Ajouter verbosity (défaut: medium)
+      4. Si reasoning_effort != minimal, retirer temperature/top_p
+      5. Retourner les paramètres adaptés
+    </etapes>
+    <stub>
+      ```python
+      def _preparer_parametres_gpt5(self, **kwargs) -> Dict[str, Any]:
+          params = self._preparer_parametres(**kwargs)
+          
+          params['reasoning_effort'] = kwargs.get('reasoning_effort', 
+                                                  self.gpt5_defaults['reasoning_effort'])
+          params['verbosity'] = kwargs.get('verbosity', 
+                                          self.gpt5_defaults['verbosity'])
+          
+          if 'reasoning_effort' in params and params['reasoning_effort'] != 'minimal':
+              params.pop('temperature', None)
+              params.pop('top_p', None)
+          
+          return params
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_preparer_parametres_gpt5():
+          provider = GPT5Provider("gpt-5", "test-key")
+          
+          # Test avec reasoning_effort high
+          params = provider._preparer_parametres_gpt5(
+              reasoning_effort="high",
+              temperature=0.8
+          )
+          assert params['reasoning_effort'] == 'high'
+          assert 'temperature' not in params  # Supprimé
+          
+          # Test avec reasoning_effort minimal
+          params = provider._preparer_parametres_gpt5(
+              reasoning_effort="minimal",
+              temperature=0.8
+          )
+          assert params['reasoning_effort'] == 'minimal'
+          assert params['temperature'] == 0.8  # Conservé
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>generer_reponse</titre>
+    <explication_non_prog>
+      Transforme une question ou instruction simple en une réponse textuelle générée par l'intelligence artificielle choisie.
+    </explication_non_prog>
+    <description>
+      Méthode abstraite qui doit être implémentée par chaque provider pour générer une réponse à partir d'un prompt simple. Accepte des paramètres optionnels pour personnaliser la génération.
+    </description>
+    <signature>generer_reponse(self, prompt: str, **kwargs) → str</signature>
+    <pseudocode>
+      FUNCTION generer_reponse(prompt, kwargs):
+        params ← _preparer_parametres(kwargs)
+        response ← call_api_with_prompt(prompt, params)
+        RETURN extract_text_from_response(response)
+    </pseudocode>
+    <bonnes_pratiques>
+      - Gérer les erreurs API avec des try/except spécifiques
+      - Valider le prompt (non vide, longueur raisonnable)
+      - Logger les appels pour le débogage
+      - Implémenter un timeout pour éviter les blocages
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      provider = manager.get_provider("gpt-4", api_key)
+      response = provider.generer_reponse(
+          "Explique la photosynthèse",
+          temperature=0.5,
+          max_tokens=200
+      )
+      ```
+    </integration>
+    <etapes>
+      1. Préparer les paramètres en fusionnant avec les défauts
+      2. Formater la requête selon l'API du provider
+      3. Envoyer la requête à l'API
+      4. Extraire le texte de la réponse
+      5. Retourner le texte généré
+    </etapes>
+    <stub>
+      ```python
+      @abstractmethod
+      def generer_reponse(self, prompt: str, **kwargs) -> str:
+          """Génère une réponse à partir d'un prompt simple."""
+          pass
+      ```
+    </stub>
+    <tests>
+      ```python
+      import pytest
+      
+      def test_generer_reponse_abstract():
+          with pytest.raises(TypeError):
+              provider = BaseProvider("model", "key")
+      
+      def test_generer_reponse_empty_prompt():
+          provider = OpenAIProvider("gpt-4", "test-key")
+          with pytest.raises(ValueError):
+              provider.generer_reponse("")
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>chatter</titre>
+    <explication_non_prog>
+      Permet d'avoir une conversation suivie avec l'IA en conservant le contexte de tous les échanges précédents pour des réponses plus pertinentes.
+    </explication_non_prog>
+    <description>
+      Méthode abstraite pour gérer des conversations multi-tours. Prend une liste de messages avec rôles (user/assistant) et génère la réponse suivante en tenant compte de l'historique.
+    </description>
+    <signature>chatter(self, messages: list, **kwargs) → str</signature>
+    <pseudocode>
+      FUNCTION chatter(messages, kwargs):
+        validate_message_format(messages)
+        params ← _preparer_parametres(kwargs)
+        formatted_messages ← format_for_api(messages)
+        response ← call_chat_api(formatted_messages, params)
+        RETURN extract_assistant_message(response)
+    </pseudocode>
+    <bonnes_pratiques>
+      - Valider le format des messages (role, content)
+      - Limiter l'historique pour éviter de dépasser les limites de tokens
+      - Préserver l'ordre chronologique des messages
+      - Gérer les messages système si supportés
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      messages = [
+          {"role": "user", "content": "Bonjour"},
+          {"role": "assistant", "content": "Bonjour! Comment puis-je vous aider?"},
+          {"role": "user", "content": "Explique Python"}
+      ]
+      response = provider.chatter(messages, temperature=0.7)
+      ```
+    </integration>
+    <etapes>
+      1. Valider le format des messages
+      2. Préparer les paramètres
+      3. Convertir au format API spécifique
+      4. Appeler l'API de chat
+      5. Extraire et retourner la réponse
+    </etapes>
+    <stub>
+      ```python
+      @abstractmethod
+      def chatter(self, messages: list, **kwargs) -> str:
+          """Gère une conversation multi-tours."""
+          pass
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_chatter_valid_messages():
+          provider = OpenAIProvider("gpt-4", "test-key")
+          messages = [{"role": "user", "content": "Test"}]
+          
+          with patch.object(provider.client.chat.completions, 'create') as mock:
+              mock.return_value.choices = [MagicMock(message=MagicMock(content="Réponse"))]
+              response = provider.chatter(messages)
+              assert response == "Réponse"
+      
+      def test_chatter_invalid_format():
+          provider = OpenAIProvider("gpt-4", "test-key")
+          with pytest.raises(ValueError):
+              provider.chatter([{"invalid": "format"}])
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>ProviderManager.get_provider</titre>
+    <explication_non_prog>
+      Sélectionne et prépare automatiquement le bon service d'intelligence artificielle selon le modèle que vous avez choisi dans l'interface.
+    </explication_non_prog>
+    <description>
+      Méthode centrale du gestionnaire qui identifie le provider approprié pour un modèle donné, charge la clé API et retourne une instance configurée du provider.
+    </description>
+    <signature>get_provider(self, model_name: str, api_key: str = None) → BaseProvider</signature>
+    <pseudocode>
+      FUNCTION get_provider(model_name, api_key):
+        FOR provider_class, models IN providers_registry:
+          IF model_name IN models:
+            IF api_key IS None:
+              api_key ← load_api_key(provider_class)
+            RETURN provider_class(model_name, api_key)
+        RAISE UnknownModelError(model_name)
+    </pseudocode>
+    <bonnes_pratiques>
+      - Valider que le modèle existe avant l'instanciation
+      - Gérer le cas où la clé API n'est pas fournie
+      - Lever des exceptions explicites pour les erreurs
+      - Mettre en cache les providers si réutilisés
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      manager = ProviderManager()
+      provider = manager.get_provider(
+          model_name="gpt-4o",
+          api_key="sk-..."  # Optionnel si dans .env
+      )
+      response = provider.generer_reponse("Bonjour")
+      ```
+    </integration>
+    <etapes>
+      1. Parcourir le registre des providers
+      2. Identifier le provider pour le modèle
+      3. Charger la clé API si nécessaire
+      4. Instancier le provider
+      5. Retourner l'instance configurée
+    </etapes>
+    <stub>
+      ```python
+      def get_provider(self, model_name: str, api_key: str = None) -> BaseProvider:
+          for provider_class, models in self.providers.items():
+              if model_name in models:
+                  if api_key is None:
+                      api_key = load_api_key(provider_class.__name__)
+                  return provider_class(model_name, api_key)
+          
+          raise ValueError(f"Modèle inconnu: {model_name}")
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_get_provider_valid_model():
+          manager = ProviderManager()
+          provider = manager.get_provider("gpt-4", "test-key")
+          assert isinstance(provider, OpenAIProvider)
+          assert provider.model_name == "gpt-4"
+      
+      def test_get_provider_unknown_model():
+          manager = ProviderManager()
+          with pytest.raises(ValueError, match="Modèle inconnu"):
+              manager.get_provider("unknown-model", "key")
+      
+      def test_get_provider_load_from_env():
+          manager = ProviderManager()
+          with patch('ia_provider.load_api_key') as mock_load:
+              mock_load.return_value = "env-key"
+              provider = manager.get_provider("claude-3-opus")
+              mock_load.assert_called_once()
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>OpenAIProvider.generer_reponse</titre>
+    <explication_non_prog>
+      Envoie votre question aux serveurs d'OpenAI (GPT) et récupère une réponse générée par l'intelligence artificielle.
+    </explication_non_prog>
+    <description>
+      Implémentation spécifique pour OpenAI de la génération de texte. Utilise l'endpoint chat/completions avec un message unique formaté comme conversation.
+    </description>
+    <signature>generer_reponse(self, prompt: str, **kwargs) → str</signature>
+    <pseudocode>
+      FUNCTION generer_reponse(prompt, kwargs):
+        params ← _preparer_parametres(kwargs)
+        messages ← [{"role": "user", "content": prompt}]
+        
+        TRY:
+          response ← client.chat.completions.create(
+            model=self.model_name,
+            messages=messages,
+            **params
+          )
+          RETURN response.choices[0].message.content
+        CATCH APIError as e:
+          RAISE APIError(f"Erreur OpenAI: {e}")
+    </pseudocode>
+    <bonnes_pratiques>
+      - Mapper les paramètres aux noms OpenAI (max_tokens, temperature)
+      - Gérer les erreurs spécifiques (rate limit, invalid key)
+      - Supporter les nouveaux paramètres (seed, response_format)
+      - Implémenter retry avec backoff exponentiel
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      provider = OpenAIProvider("gpt-4o", api_key)
+      response = provider.generer_reponse(
+          "Résume ce texte",
+          temperature=0.3,
+          max_tokens=150
+      )
+      ```
+    </integration>
+    <etapes>
+      1. Préparer les paramètres OpenAI
+      2. Créer le message utilisateur
+      3. Appeler l'API OpenAI
+      4. Extraire le contenu de la réponse
+      5. Gérer les erreurs spécifiques
+    </etapes>
+    <stub>
+      ```python
+      def generer_reponse(self, prompt: str, **kwargs) -> str:
+          if not prompt:
+              raise ValueError("Le prompt ne peut pas être vide")
+          
+          params = self._preparer_parametres(**kwargs)
+          messages = [{"role": "user", "content": prompt}]
+          
+          try:
+              response = self.client.chat.completions.create(
+                  model=self.model_name,
+                  messages=messages,
+                  **params
+              )
+              return response.choices[0].message.content
+          except Exception as e:
+              raise APIError(f"Erreur OpenAI: {str(e)}")
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_openai_generer_reponse():
+          provider = OpenAIProvider("gpt-4", "test-key")
+          
+          with patch.object(provider.client.chat.completions, 'create') as mock:
+              mock_response = MagicMock()
+              mock_response.choices = [MagicMock(message=MagicMock(content="Test réponse"))]
+              mock.return_value = mock_response
+              
+              response = provider.generer_reponse("Test prompt", temperature=0.5)
+              
+              assert response == "Test réponse"
+              mock.assert_called_once()
+              call_args = mock.call_args[1]
+              assert call_args['model'] == "gpt-4"
+              assert call_args['messages'][0]['content'] == "Test prompt"
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>AnthropicProvider.chatter</titre>
+    <explication_non_prog>
+      Permet d'avoir une conversation naturelle avec Claude en gardant en mémoire tous les échanges précédents pour des réponses cohérentes.
+    </explication_non_prog>
+    <description>
+      Implémentation Anthropic pour les conversations. Utilise l'API Messages avec support des rôles user/assistant et gestion des paramètres spécifiques à Claude.
+    </description>
+    <signature>chatter(self, messages: list, **kwargs) → str</signature>
+    <pseudocode>
+      FUNCTION chatter(messages, kwargs):
+        validate_messages(messages)
+        params ← _preparer_parametres(kwargs)
+        
+        # Anthropic nécessite max_tokens
+        IF 'max_tokens' NOT IN params:
+          params['max_tokens'] ← 1000
+        
+        TRY:
+          response ← client.messages.create(
+            model=self.model_name,
+            messages=messages,
+            **params
+          )
+          RETURN response.content[0].text
+        CATCH Exception as e:
+          RAISE APIError(f"Erreur Anthropic: {e}")
+    </pseudocode>
+    <bonnes_pratiques>
+      - Toujours spécifier max_tokens (requis par Anthropic)
+      - Ne pas utiliser temperature et top_p ensemble pour Opus 4.1
+      - Valider l'alternance des rôles user/assistant
+      - Gérer les messages système via le paramètre system
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      provider = AnthropicProvider("claude-3-opus", api_key)
+      messages = [
+          {"role": "user", "content": "Qu'est-ce que Python?"},
+          {"role": "assistant", "content": "Python est un langage..."},
+          {"role": "user", "content": "Donne un exemple"}
+      ]
+      response = provider.chatter(messages, max_tokens=500)
+      ```
+    </integration>
+    <etapes>
+      1. Valider le format des messages
+      2. Préparer les paramètres Anthropic
+      3. Ajouter max_tokens si absent
+      4. Appeler l'API Messages
+      5. Extraire le texte de la réponse
+    </etapes>
+    <stub>
+      ```python
+      def chatter(self, messages: list, **kwargs) -> str:
+          if not messages:
+              raise ValueError("La liste de messages ne peut pas être vide")
+          
+          params = self._preparer_parametres(**kwargs)
+          
+          # Anthropic requiert max_tokens
+          if 'max_tokens' not in params:
+              params['max_tokens'] = 1000
+          
+          try:
+              response = self.client.messages.create(
+                  model=self.model_name,
+                  messages=messages,
+                  **params
+              )
+              return response.content[0].text
+          except Exception as e:
+              raise APIError(f"Erreur Anthropic: {str(e)}")
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_anthropic_chatter():
+          provider = AnthropicProvider("claude-3-opus", "test-key")
+          messages = [{"role": "user", "content": "Test"}]
+          
+          with patch.object(provider.client.messages, 'create') as mock:
+              mock_response = MagicMock()
+              mock_response.content = [MagicMock(text="Réponse Claude")]
+              mock.return_value = mock_response
+              
+              response = provider.chatter(messages, temperature=0.5)
+              
+              assert response == "Réponse Claude"
+              call_args = mock.call_args[1]
+              assert 'max_tokens' in call_args
+              assert call_args['messages'] == messages
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>GoogleProvider.generer_reponse</titre>
+    <explication_non_prog>
+      Demande à l'intelligence artificielle Gemini de Google de créer une réponse textuelle à votre question ou instruction.
+    </explication_non_prog>
+    <description>
+      Implémentation Google pour la génération de texte. Utilise l'API GenerativeAI avec configuration spécifique des paramètres Gemini.
+    </description>
+    <signature>generer_reponse(self, prompt: str, **kwargs) → str</signature>
+    <pseudocode>
+      FUNCTION generer_reponse(prompt, kwargs):
+        params ← _preparer_parametres(kwargs)
+        
+        # Mapper les noms de paramètres
+        generation_config ← {
+          'temperature': params.get('temperature'),
+          'max_output_tokens': params.get('max_tokens'),
+          'top_p': params.get('top_p'),
+          'top_k': params.get('top_k')
+        }
+        
+        TRY:
+          response ← model.generate_content(
+            prompt,
+            generation_config=generation_config
+          )
+          RETURN response.text
+        CATCH Exception as e:
+          RAISE APIError(f"Erreur Google: {e}")
+    </pseudocode>
+    <bonnes_pratiques>
+      - Mapper max_tokens vers max_output_tokens
+      - Gérer les paramètres spécifiques (top_k, candidateCount)
+      - Valider les plages de valeurs (temperature 0-2)
+      - Supporter le mode thinking pour Gemini 2.5
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      provider = GoogleProvider("gemini-2.5-flash", api_key)
+      response = provider.generer_reponse(
+          "Explique la récursivité",
+          temperature=0.7,
+          max_tokens=300,
+          top_k=40
+      )
+      ```
+    </integration>
+    <etapes>
+      1. Préparer les paramètres
+      2. Mapper vers les noms Google
+      3. Créer la configuration de génération
+      4. Appeler generate_content
+      5. Extraire et retourner le texte
+    </etapes>
+    <stub>
+      ```python
+      def generer_reponse(self, prompt: str, **kwargs) -> str:
+          if not prompt:
+              raise ValueError("Le prompt ne peut pas être vide")
+          
+          params = self._preparer_parametres(**kwargs)
+          
+          generation_config = {
+              'temperature': params.get('temperature', 1.0),
+              'max_output_tokens': params.get('max_tokens', 1000),
+              'top_p': params.get('top_p', 0.95),
+              'top_k': params.get('top_k', 40)
+          }
+          
+          try:
+              response = self.model.generate_content(
+                  prompt,
+                  generation_config=generation_config
+              )
+              return response.text
+          except Exception as e:
+              raise APIError(f"Erreur Google: {str(e)}")
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_google_generer_reponse():
+          provider = GoogleProvider("gemini-pro", "test-key")
+          
+          with patch.object(provider.model, 'generate_content') as mock:
+              mock_response = MagicMock()
+              mock_response.text = "Réponse Gemini"
+              mock.return_value = mock_response
+              
+              response = provider.generer_reponse(
+                  "Test prompt",
+                  temperature=0.8,
+                  max_tokens=200
+              )
+              
+              assert response == "Réponse Gemini"
+              call_args = mock.call_args
+              config = call_args[1]['generation_config']
+              assert config['temperature'] == 0.8
+              assert config['max_output_tokens'] == 200
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>register_provider</titre>
+    <explication_non_prog>
+      Ajoute un nouveau service d'intelligence artificielle à la liste des options disponibles dans votre application.
+    </explication_non_prog>
+    <description>
+      Enregistre dynamiquement un nouveau provider dans le gestionnaire. Permet l'extension du système sans modifier le code existant.
+    </description>
+    <signature>register_provider(self, provider_class: type, models: list) → None</signature>
+    <pseudocode>
+      FUNCTION register_provider(provider_class, models):
+        IF NOT issubclass(provider_class, BaseProvider):
+          RAISE TypeError("Doit hériter de BaseProvider")
+        
+        IF NOT models:
+          RAISE ValueError("Au moins un modèle requis")
+        
+        self.providers[provider_class] ← models
+        
+        FOR model IN models:
+          self.model_to_provider[model] ← provider_class
+    </pseudocode>
+    <bonnes_pratiques>
+      - Valider que la classe hérite de BaseProvider
+      - Vérifier l'unicité des noms de modèles
+      - Documenter les modèles supportés
+      - Logger l'enregistrement pour le débogage
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      manager = ProviderManager()
+      
+      class CustomProvider(BaseProvider):
+          def generer_reponse(self, prompt, **kwargs):
+              # Implémentation custom
+              pass
+      
+      manager.register_provider(
+          CustomProvider,
+          ["custom-model-v1", "custom-model-v2"]
+      )
+      ```
+    </integration>
+    <etapes>
+      1. Valider l'héritage de BaseProvider
+      2. Vérifier la liste de modèles
+      3. Ajouter au registre des providers
+      4. Créer les mappings modèle->provider
+      5. Logger l'enregistrement
+    </etapes>
+    <stub>
+      ```python
+      def register_provider(self, provider_class: type, models: list) -> None:
+          if not issubclass(provider_class, BaseProvider):
+              raise TypeError(f"{provider_class} doit hériter de BaseProvider")
+          
+          if not models:
+              raise ValueError("Au moins un modèle doit être spécifié")
+          
+          self.providers[provider_class] = models
+          
+          for model in models:
+              if model in self.model_to_provider:
+                  print(f"Attention: {model} déjà enregistré, écrasement")
+              self.model_to_provider[model] = provider_class
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_register_provider_valid():
+          manager = ProviderManager()
+          
+          class TestProvider(BaseProvider):
+              def generer_reponse(self, prompt, **kwargs):
+                  return "test"
+              def chatter(self, messages, **kwargs):
+                  return "test"
+          
+          manager.register_provider(TestProvider, ["test-model"])
+          assert TestProvider in manager.providers
+          assert "test-model" in manager.get_available_models()
+      
+      def test_register_provider_invalid_class():
+          manager = ProviderManager()
+          
+          class InvalidProvider:
+              pass
+          
+          with pytest.raises(TypeError):
+              manager.register_provider(InvalidProvider, ["model"])
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>load_config</titre>
+    <explication_non_prog>
+      Lit vos préférences de configuration depuis un fichier ou utilise les réglages standards si aucun fichier n'existe.
+    </explication_non_prog>
+    <description>
+      Charge la configuration depuis un fichier YAML ou retourne les valeurs par défaut. Gère les paramètres globaux comme temperature, max_tokens, etc.
+    </description>
+    <signature>load_config() → dict</signature>
+    <pseudocode>
+      FUNCTION load_config():
+        config_path ← "config.yaml"
+        
+        IF file_exists(config_path):
+          TRY:
+            WITH open(config_path) as file:
+              config ← yaml.safe_load(file)
+              RETURN merge_with_defaults(config)
+          CATCH Exception:
+            print("Erreur lecture config, utilisation défauts")
+        
+        RETURN {
+          'temperature': 0.7,
+          'max_tokens': 1000,
+          'top_p': 0.95,
+          'top_k': 40
+        }
+    </pseudocode>
+    <bonnes_pratiques>
+      - Utiliser yaml.safe_load pour la sécurité
+      - Fusionner avec les défauts pour les clés manquantes
+      - Valider les types et plages de valeurs
+      - Supporter plusieurs formats (YAML, JSON, .env)
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      # config.yaml
+      # temperature: 0.5
+      # max_tokens: 500
+      # top_p: 0.9
+      
+      config = load_config()
+      print(config['temperature'])  # 0.5
+      ```
+    </integration>
+    <etapes>
+      1. Définir le chemin du fichier config
+      2. Vérifier l'existence du fichier
+      3. Charger et parser le YAML
+      4. Fusionner avec les défauts
+      5. Retourner la configuration
+    </etapes>
+    <stub>
+      ```python
+      import yaml
+      import os
+      
+      def load_config() -> dict:
+          config_path = "config.yaml"
+          default_config = {
+              'temperature': 0.7,
+              'max_tokens': 1000,
+              'top_p': 0.95,
+              'top_k': 40,
+              'frequency_penalty': 0,
+              'presence_penalty': 0
+          }
+          
+          if os.path.exists(config_path):
+              try:
+                  with open(config_path, 'r') as f:
+                      user_config = yaml.safe_load(f) or {}
+                      default_config.update(user_config)
+              except Exception as e:
+                  print(f"Erreur lecture config: {e}")
+          
+          return default_config
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_load_config_default():
+          with patch('os.path.exists') as mock_exists:
+              mock_exists.return_value = False
+              config = load_config()
+              assert config['temperature'] == 0.7
+              assert config['max_tokens'] == 1000
+      
+      def test_load_config_from_file():
+          with patch('os.path.exists') as mock_exists:
+              mock_exists.return_value = True
+              with patch('builtins.open', mock_open(read_data="temperature: 0.5\nmax_tokens: 500")):
+                  config = load_config()
+                  assert config['temperature'] == 0.5
+                  assert config['max_tokens'] == 500
+                  assert config['top_p'] == 0.95  # défaut
+      ```
+    </tests>
+  </fiche>
+
+  <fiche>
+    <titre>load_api_key</titre>
+    <explication_non_prog>
+      Trouve automatiquement votre mot de passe d'accès au service IA depuis vos paramètres ou variables d'environnement.
+    </explication_non_prog>
+    <description>
+      Récupère la clé API pour un provider donné. Cherche d'abord dans les variables d'environnement (.env), avec des noms standardisés par provider.
+    </description>
+    <signature>load_api_key(provider_name: str) → str</signature>
+    <pseudocode>
+      FUNCTION load_api_key(provider_name):
+        load_dotenv()  # Charger .env
+        
+        env_mapping ← {
+          'OpenAIProvider': 'OPENAI_API_KEY',
+          'AnthropicProvider': 'ANTHROPIC_API_KEY',
+          'GoogleProvider': 'GOOGLE_API_KEY'
+        }
+        
+        env_var ← env_mapping.get(provider_name)
+        
+        IF env_var:
+          api_key ← os.getenv(env_var)
+          IF api_key:
+            RETURN api_key
+        
+        RAISE ValueError(f"Clé API non trouvée pour {provider_name}")
+    </pseudocode>
+    <bonnes_pratiques>
+      - Ne jamais logger les clés API
+      - Utiliser dotenv pour charger .env
+      - Fournir des messages d'erreur clairs
+      - Supporter plusieurs sources (env, config, secrets)
+    </bonnes_pratiques>
+    <integration>
+      ```python
+      # .env
+      # OPENAI_API_KEY=sk-...
+      # ANTHROPIC_API_KEY=sk-ant-...
+      
+      api_key = load_api_key("OpenAIProvider")
+      provider = OpenAIProvider("gpt-4", api_key)
+      ```
+    </integration>
+    <etapes>
+      1. Charger les variables d'environnement
+      2. Identifier la variable pour le provider
+      3. Récupérer la valeur depuis l'environnement
+      4. Valider que la clé existe
+      5. Retourner la clé ou lever une erreur
+    </etapes>
+    <stub>
+      ```python
+      import os
+      from dotenv import load_dotenv
+      
+      def load_api_key(provider_name: str) -> str:
+          load_dotenv()
+          
+          env_mapping = {
+              'OpenAIProvider': 'OPENAI_API_KEY',
+              'AnthropicProvider': 'ANTHROPIC_API_KEY',
+              'GoogleProvider': 'GOOGLE_API_KEY'
+          }
+          
+          env_var = env_mapping.get(provider_name)
+          
+          if env_var:
+              api_key = os.getenv(env_var)
+              if api_key:
+                  return api_key
+          
+          raise ValueError(
+              f"Clé API non trouvée pour {provider_name}. "
+              f"Veuillez définir {env_var} dans .env"
+          )
+      ```
+    </stub>
+    <tests>
+      ```python
+      def test_load_api_key_success():
+          with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}):
+              key = load_api_key('OpenAIProvider')
+              assert key == 'test-key'
+      
+      def test_load_api_key_missing():
+          with patch.dict(os.environ, {}, clear=True):
+              with pytest.raises(ValueError, match="Clé API non trouvée"):
+                  load_api_key('OpenAIProvider')
+      
+      def test_load_api_key_unknown_provider():
+          with pytest.raises(ValueError):
+              load_api_key('UnknownProvider')
+      ```
+    </tests>
+  </fiche>
+
+</documentation_cookbook>
